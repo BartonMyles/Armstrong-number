@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Armstrong Number Checker</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Skulpt (Python-in-browser) -->
+  <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js"></script>
+  <style>
+    :root{
+      --bg1:#0f172a; --bg2:#1e293b; --accent:#6366f1;
+      --text:#e5e7eb; --muted:#94a3b8;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+      background: radial-gradient(1200px 600px at 10% 10%, #1d2540 0%, #0b1226 50%, #060a18 100%),
+                  linear-gradient(135deg, var(--bg1), var(--bg2));
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      color:var(--text);
+    }
+    .card{
+      width: min(420px, 92vw);
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.08);
+      backdrop-filter: blur(10px);
+      border-radius: 18px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.45);
+      padding: 28px;
+      animation: pop 380ms ease-out;
+    }
+    @keyframes pop{from{opacity:0; transform: translateY(12px) scale(0.98)} to{opacity:1; transform: none}}
+    h1{
+      margin:0 0 6px; font-size: 22px; letter-spacing:.2px;
+    }
+    p.sub{margin:0 0 18px; color:var(--muted); font-size:14px}
+    .row{display:flex; gap:10px; margin:10px 0 6px}
+    input{
+      flex:1; padding:12px 14px; border-radius:12px; border:1px solid rgba(255,255,255,0.12);
+      background:#0b1222; color:var(--text); font-size:16px; outline:none;
+      transition: border .2s, box-shadow .2s;
+    }
+    input:focus{border-color:var(--accent); box-shadow:0 0 0 4px rgba(99,102,241,.15)}
+    button{
+      padding:12px 16px; border-radius:12px; border:0; cursor:pointer; font-weight:600;
+      background: var(--accent); color:white; transition: transform .06s ease, filter .2s;
+    }
+    button:hover{filter:brightness(1.05)}
+    button:active{transform: translateY(1px)}
+    .chips{display:flex; gap:8px; flex-wrap:wrap; margin:8px 0 14px}
+    .chip{
+      padding:6px 10px; border-radius:999px; border:1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.06); font-size:13px; color:var(--text); cursor:pointer;
+    }
+    #output{
+      margin-top:12px; padding:14px; border-radius:12px; background:#0a1020; min-height:48px;
+      border:1px solid rgba(255,255,255,0.08); font-size:16px; white-space:pre-wrap;
+    }
+    .ok{color:#22c55e} .bad{color:#ef4444}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>🔢 Armstrong Number Checker</h1>
+    <p class="sub">Enter a non-negative integer. Try the quick tests below.</p>
+
+    <div class="row">
+      <input id="numInput" type="number" inputmode="numeric" min="0" step="1" placeholder="e.g. 153, 370, 9474" />
+      <button id="checkBtn">Check</button>
+    </div>
+
+    <div class="chips">
+      <span class="chip" data-val="0">0</span>
+      <span class="chip" data-val="1">1</span>
+      <span class="chip" data-val="153">153</span>
+      <span class="chip" data-val="370">370</span>
+      <span class="chip" data-val="371">371</span>
+      <span class="chip" data-val="407">407</span>
+      <span class="chip" data-val="9474">9474</span>
+      <span class="chip" data-val="9475">9475</span>
+    </div>
+
+    <div id="output">Result will appear here…</div>
+  </div>
+
+  <script>
+    // Skulpt plumbing
+    function outf(text){ document.getElementById("output").innerHTML += text; }
+    function builtinRead(x){
+      if (Sk.builtinFiles === undefined || Sk.builtinFiles["files"][x] === undefined) {
+        throw "File not found: '" + x + "'";
+      }
+      return Sk.builtinFiles["files"][x];
+    }
+
+    function runPythonWith(nStr){
+      const out = document.getElementById("output");
+      out.textContent = ""; // clear
+
+      // Guard: must be integer >= 0
+      if (!/^\d+$/.test(nStr)){
+        out.innerHTML = "<span class='bad'>Please enter a whole number ≥ 0.</span>";
+        return;
+      }
+
+      const prog = `
+def is_armstrong(n: int) -> bool:
+    # Only for non-negative integers
+    digits = list(map(int, str(n)))
+    power = len(digits)
+    return sum(d ** power for d in digits) == n
+
+n = int(${nStr})
+if is_armstrong(n):
+    print(f"{n} is an Armstrong number")
+else:
+    print(f"{n} is not an Armstrong number")
+`;
+
+      Sk.configure({ output: outf, read: builtinRead });
+      Sk.misceval.asyncToPromise(() => Sk.importMainWithBody("<stdin>", false, prog, true))
+        .then(() => {})
+        .catch(err => { out.innerHTML = "<span class='bad'>" + err.toString() + "</span>"; });
+    }
+
+    // UI wiring
+    const input = document.getElementById("numInput");
+    document.getElementById("checkBtn").addEventListener("click", () => runPythonWith(input.value.trim()));
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") runPythonWith(input.value.trim()); });
+    document.querySelectorAll(".chip").forEach(c => {
+      c.addEventListener("click", () => {
+        input.value = c.dataset.val;
+        runPythonWith(c.dataset.val);
+      });
+    });
+  </script>
+</body>
+</html>
